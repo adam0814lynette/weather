@@ -5,7 +5,7 @@ const FAVORITES_KEY = "wichita-weather-favorites-v1";
 const CONDITIONS_KEY = "wichita-weather-conditions-open-v1";
 const PANEL_LAYOUT_KEY = "wichita-weather-panel-layout-v1";
 const MAX_OBSERVATION_AGE = 2 * 60 * 60 * 1000;
-const DEFAULT_PANEL_ORDER = ["radar", "pollen", "current", "hourly", "daily", "astronomy"];
+const DEFAULT_PANEL_ORDER = ["radar", "pollen", "current", "frost", "hourly", "daily", "astronomy"];
 let activeLocation = readJSON(LOCATION_KEY) || DEFAULT_LOCATION;
 let favorites = readJSON(FAVORITES_KEY) || [];
 let panelLayout = normalizePanelLayout(readJSON(PANEL_LAYOUT_KEY));
@@ -327,6 +327,46 @@ async function resolvePostalCode(location, city, state) {
   }
 }
 
+function renderFrost(data, cached = false) {
+  const now = new Date();
+  const zone = data.timeZone || lastTimeZone;
+  const coordinates = data.location || activeLocation;
+  let morning = solarTimes(now, coordinates.latitude, coordinates.longitude, zone).sunrise;
+  if (morning && morning <= now) morning = solarTimes(new Date(now.getTime() + 86400000), coordinates.latitude, coordinates.longitude, zone).sunrise;
+  const evening = morning ? solarTimes(new Date(morning.getTime() - 18 * 3600000), coordinates.latitude, coordinates.longitude, zone).sunset : null;
+  const stale = !Number.isFinite(Date.parse(data.savedAt)) || now - new Date(data.savedAt) > 3 * 3600000;
+  const result = morning && evening && !stale
+    ? FrostForecast.estimate(data.hourly?.properties?.periods || [], data.frostGrid, evening.getTime(), morning.getTime(), now.getTime())
+    : { level: "unavailable", icing: false };
+  $("#frostMorning").textContent = morning ? new Intl.DateTimeFormat([], { timeZone: zone, weekday: "short", month: "short", day: "numeric" }).format(morning) + " morning" : "Upcoming morning";
+  const labels = { low: "Low risk", moderate: "Moderate risk", high: "High risk", unavailable: "Estimate unavailable" };
+  $("#frostRisk").textContent = labels[result.level];
+  $("#frostRisk").dataset.risk = result.level;
+  const peak = result.peak;
+  let reason = "Not enough forecast temperature, moisture, cloud, or wind data to assess frost.";
+  if (stale) reason = "The saved forecast is too old to assess the upcoming morning. Refresh for an updated estimate.";
+  else if (peak && result.level !== "unavailable") {
+    const sky = peak.cloud <= 30 ? "Mostly clear skies" : peak.cloud >= 75 ? "Cloudy skies" : "Partial cloud cover";
+    const wind = peak.wind <= 5 ? "light winds" : `${Math.round(peak.wind)} mph winds`;
+    reason = `${sky}, ${wind}, and a forecast low near ${Math.round(result.low)}°F. `;
+    reason += result.level === "high" ? "Exposed glass may cool below freezing with enough moisture for frost."
+      : result.level === "moderate" ? "Glass temperature and moisture may approach frost-forming conditions."
+      : "The forecast is less favorable for frost formation.";
+    if (!result.complete) reason += " Some overnight hours are missing; risk could be higher.";
+    if (cached) reason += " Based on the saved forecast.";
+  }
+  $("#frostReason").textContent = reason;
+  const formatTime = value => new Intl.DateTimeFormat([], { timeZone: zone, hour: "numeric", minute: "2-digit" }).format(new Date(value));
+  $("#frostWindow").textContent = result.window ? `Possible formation: ${formatTime(result.window[0])}–${formatTime(result.window[1])}` : "";
+  if (result.window && now > evening) $("#frostWindow").textContent += " · remaining overnight forecast";
+  $("#frostAdvice").textContent = result.level === "high" ? "Consider covering your windshield and allowing time to defrost in the morning."
+    : result.level === "moderate" ? "Keep a scraper handy; frost is possible on exposed windows."
+    : result.level === "low" ? "Frost is less likely, but check your windows before leaving."
+    : "Check the hourly forecast before leaving your car outside.";
+  $("#frostIcing").hidden = !result.icing;
+  $("#frostIcing").textContent = "Separate icing concern: freezing rain, freezing drizzle, or sleet is forecast overnight. Windows could ice over regardless of frost risk.";
+}
+
 function render(data, cached = false) {
   const { label, observation, hourly, daily, alerts, savedAt, office } = data;
   els.location.textContent = label;
@@ -366,6 +406,7 @@ function render(data, cached = false) {
   els.sunrise.textContent = displaySolarTime(solar.sunrise);
   els.sunset.textContent = displaySolarTime(solar.sunset);
   els.dusk.textContent = displaySolarTime(solar.dusk);
+  renderFrost(data, cached);
   els.astronomyDate.textContent = new Intl.DateTimeFormat([], { timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date());
   els.moonPhase.textContent = moon.name;
   els.moonIllumination.textContent = `${moon.illumination}% illuminated`;
@@ -467,11 +508,12 @@ async function loadWeather(location = activeLocation) {
     updateRadarLink(activeLocation);
     updatePollenLink(activeLocation);
     renderFavorites();
-    const [hourly, daily, alerts, stations, postalCode] = await Promise.all([
+    const [hourly, daily, alerts, stations, postalCode, grid] = await Promise.all([
       getJSON(p.forecastHourly), getJSON(p.forecast),
       getJSON(`https://api.weather.gov/alerts/active?point=${coords}`),
       getJSON(p.observationStations),
-      resolvePostalCode(activeLocation, relative?.city, relative?.state)
+      resolvePostalCode(activeLocation, relative?.city, relative?.state),
+      p.forecastGridData ? getJSON(p.forecastGridData).catch(() => null) : Promise.resolve(null)
     ]);
     activeLocation.postalCode = postalCode;
     favorites = favorites.map(item => sameLocation(item, activeLocation) ? { ...item, postalCode } : item);
@@ -488,6 +530,7 @@ async function loadWeather(location = activeLocation) {
     }
     const data = {
       label, observation, hourly, daily, alerts, office,
+      frostGrid: grid ? { dewpoint: grid.properties?.dewpoint, skyCover: grid.properties?.skyCover } : null,
       location: { latitude: location.latitude, longitude: location.longitude, postalCode },
       timeZone: p.timeZone,
       savedAt: new Date().toISOString()

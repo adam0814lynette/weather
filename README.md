@@ -1,6 +1,6 @@
 # Wichita Weather
 
-Current app version: **1.8.0**
+Current app version: **1.9.0**
 
 A mobile-first, installable weather app using official forecast, observation, and alert data from the U.S. National Weather Service. Wichita, Kansas is the first-run default, and users can search for another U.S. city or ZIP code or use their device location.
 
@@ -19,6 +19,7 @@ A mobile-first, installable weather app using official forecast, observation, an
 - Expandable dew point, visibility, pressure, and wind-gust details
 - Up to five saved forecast locations
 - Persistent show/hide and up/down layout customization
+- Overnight windshield frost risk with a formation window, practical advice, and a separate freezing-precipitation message
 - Custom futuristic monochrome SVG weather icons
 - Cached last forecast and offline application shell
 - Responsive, keyboard-accessible interface

@@ -86,6 +86,21 @@ button:disabled { cursor: wait; opacity: .68; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .card { border: 1px solid var(--line); border-radius: 25px; background: var(--card); box-shadow: 0 14px 38px var(--shadow); backdrop-filter: blur(14px); }
 .hero { padding: 24px; overflow: hidden; }
+.frost-card { padding: 22px; min-width: 0; }
+.frost-card .section-heading { flex-wrap: wrap; gap: 6px 12px; }
+.frost-summary { display: flex; align-items: center; gap: 12px; margin: 16px 0 12px; }
+.frost-symbol { color: var(--blue); font-size: 2.5rem; }
+.frost-risk { font-size: 1.3rem; color: var(--blue); }
+.frost-risk[data-risk="high"] { padding: 5px 10px; border-radius: 10px; color: var(--warning-ink); background: var(--warning-bg); }
+.frost-risk[data-risk="unavailable"] { color: var(--muted); font-size: 1.05rem; }
+.frost-card p { line-height: 1.55; font-size: .85rem; }
+.frost-window { color: var(--blue); font-weight: 700; }
+.frost-window:empty { display: none; }
+.frost-advice { font-weight: 650; }
+.frost-icing { padding: 12px; border-radius: 12px; color: var(--warning-ink); background: var(--warning-bg); }
+.frost-details { border-top: 1px solid var(--line); padding-top: 12px; color: var(--muted); font-size: .8rem; }
+.frost-details summary { cursor: pointer; }
+.frost-details a { color: var(--blue); }
 .current-main { display: flex; justify-content: space-between; align-items: center; }
 .label, .condition { margin: 0; }
 .label { color: var(--muted); font-size: .82rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }

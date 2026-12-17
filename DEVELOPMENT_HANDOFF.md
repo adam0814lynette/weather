@@ -4,7 +4,7 @@ This is the living technical guide for Wichita Weather. Update it whenever behav
 
 ## Project status
 
-- Current version: **1.8.0**
+- Current version: **1.9.0**
 - Architecture: static client-side Progressive Web App (PWA)
 - Default location: Wichita, Kansas (`37.6872, -97.3301`)
 - Build system: none
@@ -35,6 +35,8 @@ The project deliberately avoids a framework and compilation step. HTML, CSS, and
 | `index.html` | Page structure, accessible labels, controls, forecast sections, solar times, and the official radar action |
 | `styles.css` | Responsive layout, weather-responsive palettes, contrast rules, cards, forecast details, and accessibility helpers |
 | `app.js` | API requests, rendering, weather-palette selection, solar calculations, caching, geolocation, and user interactions |
+| `frost.js` | Pure windshield-frost estimation and NWS grid interval lookup; also exported for Node checks |
+| `frost.test.cjs` | Focused checks for frost estimation, data coverage, and interval handling |
 | `sw.js` | Service worker for caching the local application shell |
 | `manifest.webmanifest` | Installable PWA metadata and icons |
 | `icon.svg` | Source application artwork |
@@ -79,6 +81,7 @@ If nearby observations are unavailable or more than two hours old, the current-c
 
 ### NWS endpoints in use
 
+- Raw grid forecast: discovered through `forecastGridData`; supplies forecast dew point and sky-cover intervals for windshield frost. This optional request runs with the other forecasts; failure does not prevent the rest of the app from loading. Only these two layers are retained in the cached forecast's optional `frostGrid` field. Existing cached forecasts remain compatible.
 - Point metadata: `https://api.weather.gov/points/{latitude},{longitude}`
 - Active alerts: `https://api.weather.gov/alerts/active?point={latitude},{longitude}`
 - Forecast, hourly, office, station-list, and observation URLs are discovered from point metadata rather than constructed manually.
@@ -120,6 +123,18 @@ The expandable More conditions panel displays dew point, visibility, barometric 
 The first 24 NWS hourly periods are displayed in a horizontally scrollable track. Each card includes time, a weather symbol, temperature, and precipitation probability.
 
 A compact bar chart summarizes NWS precipitation probabilities for the next 12 hourly periods.
+
+### Windshield frost
+
+The customizable Windshield frost panel estimates Low, Moderate, or High frost potential for the night ending at the next sunrise, using the location's solar times and time zone. Once night has begun, only remaining forecast hours are evaluated; the window says so explicitly. After sunrise the panel switches to the next morning. It estimates formation, not whether previously formed frost will still be present at departure.
+
+`frost.js` combines hourly temperature and wind with raw-grid dew point and sky cover. Grid values are selected from their ISO 8601 validity intervals, including multi-hour durations. Missing grid dew point may fall back to the same hour's forecast dew point or a dew point derived from forecast relative humidity; current station observations are never substituted for future moisture. Missing cloud or wind data yields an incomplete estimate.
+
+The heuristic estimates glass temperature as air temperature minus up to 3°C of radiative cooling, reduced linearly by cloud fraction and by winds from 0 to 12 mph. It converts subzero dew point to frost point over ice. High means estimated glass at or below 0°C and within 0.5°C of the frost point (or colder); Moderate allows glass up to 1.5°C and a moisture gap up to 2°C. Other complete hours are Low. The overnight category is the highest hourly category. These thresholds are a planning heuristic, not an empirically calibrated probability or an NWS frost product. The scientific basis is explained in the [NWS dew and frost training material](https://www.weather.gov/source/zhu/ZHU_Training_Page/fog_stuff/Dew_Frost/Dew_Frost.htm); the specific cooling allowance and category thresholds are our implementation choices.
+
+The panel shows the first contiguous elevated-risk window, forecast air-temperature low, conditions, and practical advice. A partial forecast can show Moderate or High with a missing-hours notice; it cannot claim Low without full remaining-night coverage. No usable data, solar times unavailable, or forecasts retrieved more than three hours ago show Estimate unavailable. Recent offline data are labeled as saved. Freezing rain, freezing drizzle, and sleet in overnight forecast text produce a separate icing message even if frost cannot be assessed.
+
+Assumptions are exposed in About this estimate: an unheated vehicle under an open sky; trees, shelter, residual engine heat, and microclimates can change the result. The app does not predict frost thickness or melting time. Future validation against observed windshield frost could refine the thresholds.
 
 ### Daily forecast
 
@@ -189,11 +204,11 @@ There are two separate caching mechanisms:
 
 ### Application shell
 
-`sw.js` stores the local HTML, CSS, JavaScript, manifest, and icons. The current service-worker cache is `wichita-weather-shell-v20`.
+`sw.js` stores the local HTML, CSS, JavaScript (including `frost.js`), manifest, and icons. The current service-worker cache is `wichita-weather-shell-v21`.
 
 ## Layout customization
 
-The Customize button opens a native dialog that lists the six movable data panels: radar, pollen, current conditions, hourly forecast, daily forecast, and astronomy. Users can show or hide each panel and move it up or down. `normalizePanelLayout()` validates saved identifiers, removes duplicates, and appends any panels introduced by a future release so an older preference cannot permanently omit new content.
+The Customize button opens a native dialog that lists the seven movable data panels: radar, pollen, current conditions, windshield frost, hourly forecast, daily forecast, and astronomy. Users can show or hide each panel and move it up or down. `normalizePanelLayout()` validates saved identifiers, removes duplicates, and appends any panels introduced by a future release so an older preference cannot permanently omit new content.
 
 `applyPanelLayout()` moves the existing DOM nodes rather than recreating them, preserving their event handlers and rendered weather data. Location controls and active alerts stay outside `#panelArea` and therefore remain fixed at the top. Restore defaults returns every panel to its original visible order. Do not move safety-critical alerts into the customizable region.
 
@@ -250,6 +265,8 @@ For each release:
 
 ```sh
 node --check wichita-weather/app.js
+node --check wichita-weather/frost.js
+node wichita-weather/frost.test.cjs
 node --check wichita-weather/sw.js
 ```
 
@@ -315,6 +332,13 @@ Good candidates for future work include:
 Before adding a weather-data source, document its ownership, update frequency, rate limits, attribution requirements, CORS behavior, and fallback behavior.
 
 ## Change log
+
+### 1.9.0 — 2026-12-17
+
+- Added a customizable Windshield frost panel with Low/Moderate/High risk, a possible formation window, conditions, and practical advice.
+- Added optional NWS raw-grid dew point and sky-cover retrieval, with explicit missing-data and stale-cache behavior.
+- Added a separate freezing-precipitation icing message, estimation assumptions, and focused calculation checks.
+- Updated the service-worker cache to `wichita-weather-shell-v21`, including the new estimation module.
 
 ### 1.8.0 — 2026-10-23
 

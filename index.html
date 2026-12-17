@@ -100,6 +100,20 @@
       </details>
     </section>
 
+    <section class="card frost-card" data-panel="frost" data-panel-title="Windshield frost" aria-labelledby="frostTitle">
+      <div class="section-heading"><h2 id="frostTitle">Windshield frost</h2><span id="frostMorning"></span></div>
+      <div class="frost-summary"><span class="frost-symbol" aria-hidden="true"><svg class="wx-icon"><use href="#wx-snow"></use></svg></span><strong id="frostRisk" class="frost-risk" data-risk="unavailable">Checking forecast…</strong></div>
+      <p id="frostReason">Assessing conditions for a car parked outside overnight.</p>
+      <p id="frostWindow" class="frost-window"></p>
+      <p id="frostAdvice" class="frost-advice"></p>
+      <p id="frostIcing" class="frost-icing" hidden></p>
+      <details class="frost-details"><summary>About this estimate</summary>
+        <p>Low, Moderate, and High describe estimated frost potential, not a percentage probability or an official NWS frost forecast. We compare forecast temperature and moisture with an estimate of exposed glass cooling under clear skies and light winds.</p>
+        <p>Assumes an unheated car parked under an open sky. Trees, carports, recent driving, and local conditions can change the result. This estimates frost formation before sunrise; existing frost may remain afterward.</p>
+        <p><a href="https://www.weather.gov/source/zhu/ZHU_Training_Page/fog_stuff/Dew_Frost/Dew_Frost.htm" target="_blank" rel="noreferrer">How frost forms · National Weather Service ↗</a></p>
+      </details>
+    </section>
+
     <section class="section" data-panel="hourly" data-panel-title="Hourly forecast" aria-labelledby="hourlyTitle">
       <div class="section-heading">
         <h2 id="hourlyTitle">Hourly forecast</h2>
@@ -149,7 +163,7 @@
       </div>
     </details>
     <div class="bottom-row">
-      <p class="app-version" aria-label="Application version 1.8.0">v1.8.0</p>
+      <p class="app-version" aria-label="Application version 1.9.0">v1.9.0</p>
     </div>
   </main>
   <dialog class="customize-dialog" id="customizeDialog" aria-labelledby="customizeTitle">
@@ -172,6 +186,7 @@
       <div class="alert-body"></div>
     </details>
   </template>
+  <script src="frost.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>
